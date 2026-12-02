@@ -1,0 +1,18 @@
+# Ce fichier dit à Git ce qu'il ne doit JAMAIS envoyer sur GitHub.
+
+# Mes secrets (mots de passe, jetons) : le modèle .env.example suffit sur GitHub.
+.env
+
+# L'état de Terraform (peut contenir des infos sensibles) et son cache.
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Mes films et mes données : ça reste chez moi.
+media/
+*.mp4
+*.mkv
+
+# Divers
+__pycache__/
+*.pyc

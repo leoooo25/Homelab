@@ -1,0 +1,166 @@
+# compose.yaml — tout mon homelab en un seul fichier
+#
+# "docker compose up -d" lance TOUS les services ensemble. "docker compose down" les arrête.
+# Chaque service tourne dans son conteneur isolé, et ils se parlent par leur NOM sur le
+# réseau "homelab". Ce réseau est créé par Terraform (voir le dossier terraform/) : c'est
+# le lien entre mon infra (AT1) et mes applications (AT2).
+#
+# Les mots de passe et réglages personnels sont dans le fichier .env (jamais sur GitHub).
+
+services:
+
+  # --- La porte d'entrée : Caddy (reverse proxy + HTTPS) --------------------
+  # Tout passe par lui. Il donne une belle adresse à chaque service
+  # (jellyfin.homelab.lan, vault.homelab.lan...) et met le HTTPS tout seul.
+  caddy:
+    image: caddy:2
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro   # ma configuration (en lecture seule)
+      - caddy_data:/data                            # il y garde ses certificats HTTPS
+    networks: [homelab]
+
+  # --- Mon appli maison : la page d'accueil (AT2) --------------------------
+  # C'est MON code (dossier app/). "build: ./app" = Docker la construit à partir
+  # de mon Dockerfile. En production, on remplace par l'image publiée par la CI.
+  accueil:
+    build: ./app
+    container_name: accueil
+    restart: unless-stopped
+    environment:
+      DOMAINE: ${DOMAINE}
+    networks: [homelab]
+
+  # --- Films, séries, animés : Jellyfin -----------------------------------
+  # Je dépose mes films dans le dossier ./media et je les regarde depuis n'importe où.
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - jellyfin_config:/config
+      - ./media:/media:ro        # mes films (en lecture seule pour Jellyfin)
+    networks: [homelab]
+
+  # --- Mes mots de passe : Vaultwarden ------------------------------------
+  # Compatible avec les applis Bitwarden (PC, téléphone, navigateur).
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    environment:
+      ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN}
+      DOMAIN: https://vault.${DOMAINE}
+    volumes:
+      - vaultwarden_data:/data
+    networks: [homelab]
+
+  # --- Mes fichiers : Nextcloud + sa base de données ----------------------
+  # Nextcloud a besoin d'une base PostgreSQL : c'est une vraie appli "à plusieurs
+  # conteneurs", comme en entreprise. "depends_on" dit de démarrer la base d'abord.
+  nextcloud:
+    image: nextcloud:stable
+    container_name: nextcloud
+    restart: unless-stopped
+    depends_on:
+      - nextcloud-db
+    environment:
+      POSTGRES_HOST: nextcloud-db
+      POSTGRES_DB: ${NEXTCLOUD_DB_NAME}
+      POSTGRES_USER: ${NEXTCLOUD_DB_USER}
+      POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: fichiers.${DOMAINE}
+    volumes:
+      - nextcloud_data:/var/www/html
+    networks: [homelab]
+
+  nextcloud-db:
+    image: postgres:16
+    container_name: nextcloud-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${NEXTCLOUD_DB_NAME}
+      POSTGRES_USER: ${NEXTCLOUD_DB_USER}
+      POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
+    volumes:
+      - nextcloud_db:/var/lib/postgresql/data
+    networks: [homelab]
+
+  # --- La supervision (AT3) : Prometheus collecte les mesures -------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alertes.yml:/etc/prometheus/alertes.yml:ro
+      - prometheus_data:/prometheus
+    networks: [homelab]
+
+  # --- Alertmanager : envoie les alertes (par exemple sur Discord) --------
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: alertmanager
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    networks: [homelab]
+
+  # --- Grafana : affiche les mesures en graphiques ------------------------
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    networks: [homelab]
+
+  # --- cAdvisor : mesure l'usage de CHAQUE conteneur ----------------------
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    restart: unless-stopped
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks: [homelab]
+
+  # --- node-exporter : mesure la MACHINE (CPU, RAM, disque) ---------------
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    restart: unless-stopped
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    networks: [homelab]
+
+
+# Les volumes nommés : un espace de stockage géré par Docker qui SURVIT même si le
+# conteneur est supprimé (sinon mes mots de passe et mes fichiers repartiraient à zéro).
+volumes:
+  caddy_data:
+  jellyfin_config:
+  vaultwarden_data:
+  nextcloud_data:
+  nextcloud_db:
+  prometheus_data:
+  grafana_data:
+
+# Le réseau partagé, créé par Terraform (external = il existe déjà, je ne le crée pas ici).
+networks:
+  homelab:
+    external: true
+    name: homelab

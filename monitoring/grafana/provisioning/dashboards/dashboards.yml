@@ -1,0 +1,12 @@
+# dashboards.yml — dit à Grafana de charger mes tableaux de bord tout seuls
+#
+# Grafana regarde dans le dossier indiqué et charge tous les tableaux de bord (.json)
+# qu'il y trouve. Mon tableau de bord est le fichier homelab.json à côté.
+
+apiVersion: 1
+
+providers:
+  - name: homelab
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards

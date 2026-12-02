@@ -1,0 +1,39 @@
+# prometheus.yml — ce que Prometheus va surveiller
+#
+# Prometheus va interroger ("scraper") chaque cible toutes les 15 secondes pour
+# récupérer ses mesures, et il charge mon fichier d'alertes.
+
+global:
+  scrape_interval: 15s          # on relève les mesures toutes les 15 secondes
+
+# Le fichier qui décrit mes alertes (quand prévenir).
+rule_files:
+  - /etc/prometheus/alertes.yml
+
+# Où envoyer les alertes qui se déclenchent.
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+# Les cibles à surveiller. "job_name" = un nom de groupe ; "targets" = les adresses.
+scrape_configs:
+  # Prometheus se surveille lui-même.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Mon appli maison : elle expose /metrics (l'état de chaque service).
+  - job_name: accueil
+    static_configs:
+      - targets: ["accueil:5000"]
+
+  # La machine : CPU, RAM, disque.
+  - job_name: machine
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # Chaque conteneur : combien de CPU et de RAM il consomme.
+  - job_name: conteneurs
+    static_configs:
+      - targets: ["cadvisor:8080"]

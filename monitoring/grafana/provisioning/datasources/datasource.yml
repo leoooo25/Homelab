@@ -1,0 +1,14 @@
+# datasource.yml — la source de données de Grafana
+#
+# Grafana ne stocke pas les mesures lui-même : il va les chercher dans Prometheus.
+# Ce fichier branche Grafana sur Prometheus automatiquement au démarrage (comme ça,
+# je n'ai pas à le configurer à la main dans l'interface).
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true

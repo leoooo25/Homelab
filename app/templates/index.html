@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon homelab</title>
+  <style>
+    /* Du CSS simple : un fond sombre, des cartes, un voyant vert ou rouge. */
+    body { font-family: sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 40px; }
+    h1 { font-weight: 800; }
+    p.sous { color: #94a3b8; margin-top: 0; }
+    .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-top: 30px; }
+    .carte { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; text-decoration: none; color: inherit; display: block; }
+    .carte:hover { border-color: #64748b; }
+    .nom { font-size: 18px; font-weight: 700; }
+    .etat { margin-top: 10px; font-size: 14px; }
+    .voyant { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+    .ok { background: #22c55e; }
+    .ko { background: #ef4444; }
+  </style>
+</head>
+<body>
+  <h1>Mon homelab</h1>
+  <p class="sous">Tous mes services au même endroit. Le voyant indique s'ils répondent.</p>
+
+  <div class="grille">
+    <!-- Flask remplace cette boucle par une carte pour chaque service. -->
+    {% for s in services %}
+    <a class="carte" href="https://{{ s.lien }}.{{ domaine }}">
+      <div class="nom">{{ s.nom }}</div>
+      <div class="etat">
+        <span class="voyant {{ 'ok' if s.en_ligne else 'ko' }}"></span>
+        {{ "En ligne" if s.en_ligne else "Hors ligne" }}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</body>
+</html>

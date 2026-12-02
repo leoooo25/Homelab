@@ -1,0 +1,38 @@
+# alertes.yml — quand est-ce que Prometheus doit me prévenir
+#
+# Une alerte = une condition (expr) qui doit rester vraie pendant un certain temps (for).
+# Si elle se déclenche, Prometheus l'envoie à Alertmanager, qui me prévient.
+
+groups:
+  - name: homelab
+    rules:
+      # 1) Un service de mon homelab ne répond plus depuis 2 minutes.
+      #    (homelab_service_up vient de mon appli "accueil")
+      - alert: ServiceEnPanne
+        expr: homelab_service_up == 0
+        for: 2m
+        labels:
+          gravite: critique
+        annotations:
+          resume: "Le service {{ $labels.service }} est hors ligne"
+          details: "{{ $labels.service }} ne répond plus depuis 2 minutes."
+
+      # 2) Il reste moins de 15 % d'espace libre sur le disque.
+      - alert: DisquePresquePlein
+        expr: node_filesystem_avail_bytes{mountpoint="/rootfs"} / node_filesystem_size_bytes{mountpoint="/rootfs"} < 0.15
+        for: 5m
+        labels:
+          gravite: attention
+        annotations:
+          resume: "Disque presque plein"
+          details: "Il reste moins de 15 % d'espace libre sur la machine."
+
+      # 3) La machine est très chargée en moyenne depuis 10 minutes.
+      - alert: MachineSurchargee
+        expr: 100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+        for: 10m
+        labels:
+          gravite: attention
+        annotations:
+          resume: "Processeur très sollicité"
+          details: "Le CPU est au-dessus de 90 % depuis 10 minutes."

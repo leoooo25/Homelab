@@ -1,0 +1,14 @@
+# alertmanager.yml — où envoyer les alertes
+#
+# Alertmanager reçoit les alertes de Prometheus et les transmet. Ici, sur Discord.
+# Remplace l'URL ci-dessous par le webhook de ton salon Discord
+# (Paramètres du salon → Intégrations → Webhooks → Nouveau webhook → Copier l'URL),
+# puis ajoute "/alertmanager" à la fin de l'URL copiée.
+
+route:
+  receiver: discord          # par défaut, toutes les alertes vont au récepteur "discord"
+
+receivers:
+  - name: discord
+    discord_configs:
+      - webhook_url: "https://discord.com/api/webhooks/REMPLACE-MOI/alertmanager"

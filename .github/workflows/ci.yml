@@ -1,0 +1,67 @@
+# ci.yml — mon intégration et déploiement continus (AT2)
+#
+# À CHAQUE "git push", GitHub lance automatiquement cette pipeline :
+#   1. job "tests"    : lance les tests de mon appli (pytest) + vérifie que le compose est valide
+#   2. job "image"    : SI les tests passent ET qu'on est sur main, construit l'image de mon
+#                       appli et la publie sur GHCR (le registre d'images de GitHub).
+# Si un test casse, l'image n'est pas publiée : je ne déploie jamais du code cassé.
+
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+
+  # -------------------------------------------------------------------
+  # JOB 1 — Tests et vérifications
+  # -------------------------------------------------------------------
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dépendances de l'appli
+        run: pip install -r app/requirements.txt
+
+      - name: Lancer les tests
+        run: cd app && pytest -v
+
+      - name: Vérifier que le compose est valide
+        run: docker compose config --quiet
+
+  # -------------------------------------------------------------------
+  # JOB 2 — Construire et publier l'image de l'appli
+  # -------------------------------------------------------------------
+  image:
+    needs: tests                      # ne démarre QUE si les tests ont réussi
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write                 # autorise l'écriture sur GHCR
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Se connecter à GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}   # jeton fourni automatiquement par GitHub
+
+      - name: Construire et publier l'image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./app
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/homelab-accueil:latest
