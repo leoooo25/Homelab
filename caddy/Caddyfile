@@ -46,9 +46,12 @@ grafana.{$DOMAINE} {
     reverse_proxy grafana:3000
 }
 
-# Supervision (Prometheus)
+# Supervision (Prometheus) : il n'a pas de mot de passe à lui, donc c'est Caddy qui en demande un.
 prometheus.{$DOMAINE} {
     tls {$CADDY_TLS}
+    basic_auth {
+        admin {$PROMETHEUS_MDP_HASH}
+    }
     reverse_proxy prometheus:9090
 }
 

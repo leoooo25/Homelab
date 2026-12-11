@@ -21,6 +21,7 @@ services:
     environment:
       DOMAINE: ${DOMAINE}         # homelab.lan (préprod) ou le vrai domaine (prod)
       CADDY_TLS: ${CADDY_TLS}     # "internal" (préprod) ou mon e-mail (prod, Let's Encrypt)
+      PROMETHEUS_MDP_HASH: ${PROMETHEUS_MDP_HASH}   # mot de passe (chiffré) pour ouvrir Prometheus
     ports:
       - "80:80"
       - "443:443"
@@ -68,6 +69,7 @@ services:
     cpus: 0.5        # part de processeur maximale
     environment:
       ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN}
+      SIGNUPS_ALLOWED: ${VAULTWARDEN_INSCRIPTIONS}   # false = personne ne peut se créer un compte
       DOMAIN: https://vault.${DOMAINE}
     volumes:
       - vaultwarden_data:/data
