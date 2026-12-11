@@ -36,3 +36,41 @@ groups:
         annotations:
           resume: "Processeur très sollicité"
           details: "Le CPU est au-dessus de 90 % depuis 10 minutes."
+
+      # 4) Prometheus n'arrive plus à lire une de ses cibles (même mon appli accueil).
+      #    "up" est une mesure créée par Prometheus lui-même : 1 = il a pu lire, 0 = échec.
+      #    Sans cette règle, si l'appli accueil tombe, plus aucune alerte ne partirait.
+      - alert: CibleInjoignable
+        expr: up == 0
+        for: 1m
+        labels:
+          gravite: critique
+        annotations:
+          resume: "Prometheus ne peut plus lire {{ $labels.job }}"
+          details: "La cible {{ $labels.instance }} ne répond plus depuis 1 minute."
+
+      # 5) Trop d'erreurs serveur : plus de 5 % des réponses d'un site sont des erreurs 5xx.
+      #    (5xx = le serveur a planté ; par exemple 502 = Caddy n'arrive pas à joindre le service)
+      - alert: TropDErreurs
+        expr: |
+          sum by (host) (rate(caddy_http_request_duration_seconds_count{code=~"5.."}[5m]))
+            / sum by (host) (rate(caddy_http_request_duration_seconds_count[5m])) > 0.05
+        for: 5m
+        labels:
+          gravite: critique
+        annotations:
+          resume: "Trop d'erreurs sur {{ $labels.host }}"
+          details: "Plus de 5 % des requêtes vers {{ $labels.host }} échouent (erreurs 5xx)."
+
+      # 6) Un site est lent : 95 % des requêtes devraient répondre en moins d'1 seconde.
+      #    (le "95e centile" : on ignore les 5 % de requêtes les plus lentes, souvent des cas à part)
+      - alert: SiteLent
+        expr: |
+          histogram_quantile(0.95,
+            sum by (host, le) (rate(caddy_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels:
+          gravite: attention
+        annotations:
+          resume: "{{ $labels.host }} est lent"
+          details: "95 % des requêtes vers {{ $labels.host }} mettent plus d'1 seconde depuis 10 minutes."

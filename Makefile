@@ -31,8 +31,9 @@ infra-destroy:
 backup:
 	./scripts/backup.sh
 
-# Lance les tests de mon appli.
+# Lance les tests de mon appli, avec le Python de son environnement virtuel (app/.venv).
+# (Première fois : cd app && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt)
 test:
-	cd app && pytest -v
+	cd app && .venv/bin/python -m pytest -v
 
 .PHONY: up down logs ps infra infra-destroy backup test

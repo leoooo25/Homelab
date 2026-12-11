@@ -16,3 +16,4 @@ media/
 # Divers
 __pycache__/
 *.pyc
+monitoring/discord_webhook_url

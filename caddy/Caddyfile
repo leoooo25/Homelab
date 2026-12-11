@@ -1,38 +1,59 @@
 # Caddyfile — la configuration de mon reverse proxy
 #
 # Pour CHAQUE service, je dis : "quand on demande telle adresse, envoie vers tel conteneur".
-# "tls internal" = Caddy fabrique lui-même un certificat HTTPS (parfait pour un usage perso ;
-# le navigateur affichera un avertissement la première fois, c'est normal).
 #
-# Les adresses se terminent par .homelab.lan. Pour que mon PC les comprenne, j'ajoute une
-# ligne dans /etc/hosts (voir le README). Sur le vrai serveur, ce sera un vrai domaine.
+# Le MÊME fichier sert en préproduction (ma tour) et en production (le serveur cloud).
+# Seules deux variables changent, lues dans le fichier .env :
+#   {$DOMAINE}    = homelab.lan (ma tour)  ou  le vrai domaine (le serveur)
+#   {$CADDY_TLS}  = internal (ma tour : Caddy signe lui-même son certificat)
+#                   ou mon e-mail (le serveur : vrai certificat Let's Encrypt, sans avertissement)
+
+# Options générales : Caddy mesure chaque requête (temps de réponse, code HTTP),
+# séparément pour chaque site (per_host). Ce sont mes indicateurs de qualité de service.
+{
+    metrics {
+        per_host
+    }
+}
 
 # Ma page d'accueil
-accueil.homelab.lan {
-    tls internal
+accueil.{$DOMAINE} {
+    tls {$CADDY_TLS}
     reverse_proxy accueil:5000
 }
 
 # Films et séries
-jellyfin.homelab.lan {
-    tls internal
+jellyfin.{$DOMAINE} {
+    tls {$CADDY_TLS}
     reverse_proxy jellyfin:8096
 }
 
 # Mots de passe
-vault.homelab.lan {
-    tls internal
+vault.{$DOMAINE} {
+    tls {$CADDY_TLS}
     reverse_proxy vaultwarden:80
 }
 
 # Fichiers
-fichiers.homelab.lan {
-    tls internal
+fichiers.{$DOMAINE} {
+    tls {$CADDY_TLS}
     reverse_proxy nextcloud:80
 }
 
 # Graphiques de supervision
-grafana.homelab.lan {
-    tls internal
+grafana.{$DOMAINE} {
+    tls {$CADDY_TLS}
     reverse_proxy grafana:3000
+}
+
+# Supervision (Prometheus)
+prometheus.{$DOMAINE} {
+    tls {$CADDY_TLS}
+    reverse_proxy prometheus:9090
+}
+
+# Les mesures de Caddy, pour Prometheus. Port 2020, SANS port publié dans compose.yaml :
+# seul le réseau interne Docker y a accès, personne depuis l'extérieur.
+:2020 {
+    metrics
 }

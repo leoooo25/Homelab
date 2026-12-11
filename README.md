@@ -18,6 +18,7 @@ couvre les 3 activités de mon examen (infra en code, déploiement continu, supe
 | **Vaultwarden** | mes mots de passe (via les applis Bitwarden) | vault.homelab.lan |
 | **Nextcloud** | mes fichiers, synchronisés PC ↔ téléphone | fichiers.homelab.lan |
 | **Grafana** | les graphiques de santé de mon serveur | grafana.homelab.lan |
+| **Prometheus** | les mesures brutes, les cibles et l'état des alertes | prometheus.homelab.lan |
 
 Derrière, il y a aussi **Caddy** (la porte d'entrée HTTPS), **Prometheus** (qui mesure tout),
 **Alertmanager** (qui me prévient sur Discord), **cAdvisor** et **node-exporter** (qui mesurent les
@@ -53,11 +54,11 @@ Idée clé : **tout est du code**. Si le serveur disparaît, je relance `terrafo
 | **Mon appli Flask** | la page d'accueil + expose l'état des services en `/metrics` | mon code à moi, testé et déployé — **AT2 / AT3** |
 | **Caddy** | une adresse propre + HTTPS automatique pour chaque service | plus simple que Nginx, HTTPS en 3 lignes |
 | **GitHub Actions** | à chaque push : tests → build → publication de l'image | la pipeline CI/CD — **AT2** |
-| **Terraform** | crée le réseau (local) ou un vrai serveur cloud (exemple) | infra en code, reproductible — **AT1** |
+| **Terraform** | crée le réseau (local) et le vrai serveur de production (Hetzner) | infra en code, reproductible — **AT1** |
 | **Prometheus** | collecte les mesures toutes les 15 s | le standard des métriques — **AT3** |
 | **Grafana** | affiche les mesures en graphiques | le standard des tableaux de bord — **AT3** |
 | **Alertmanager** | envoie les alertes (Discord) quand ça va mal | je suis prévenu avant la panne — **AT3** |
-| **restic/tar (backup.sh)** | sauvegarde mes données chaque nuit | une sauvegarde, c'est non négociable |
+| **tar + cron (backup.sh)** | sauvegarde mes données chaque jour | une sauvegarde, c'est non négociable |
 
 ## 4. L'arborescence du projet
 
@@ -73,7 +74,7 @@ Homelab/
 │   └── test_accueil.py   les tests (lancés par la CI)
 ├── caddy/Caddyfile     le reverse proxy (qui envoie où)
 ├── monitoring/         Prometheus, Alertmanager, les alertes, Grafana
-├── terraform/          l'infra en code (réseau local + exemple cloud)
+├── terraform/          l'infra en code (réseau local + serveur de production)
 ├── scripts/backup.sh   la sauvegarde
 └── .github/workflows/  la pipeline CI/CD
 ```
@@ -87,18 +88,19 @@ Docker + Docker Compose, Terraform. (Déjà installés sur ma machine.)
 
 ### Étape 1 — Mes réglages
 ```bash
-cd ~/Documents/Homelab
+cd ~/Documents/projects/Homelab/Homelab
 cp .env.example .env
+chmod 600 .env                # lisible par moi seul
 ```
 J'ouvre `.env` et je remplis mes vraies valeurs. Pour les jetons/mots de passe, je génère du solide :
 ```bash
-openssl rand -base64 48      # pour VAULTWARDEN_ADMIN_TOKEN, et des mots de passe
+openssl rand -hex 24         # un mot de passe aléatoire (48 caractères, sans caractère spécial)
 ```
 
 ### Étape 2 — Les adresses locales
 Mon PC doit savoir que `*.homelab.lan` pointe vers lui. J'ajoute **une ligne** à `/etc/hosts` :
 ```bash
-echo "127.0.0.1 accueil.homelab.lan jellyfin.homelab.lan vault.homelab.lan fichiers.homelab.lan grafana.homelab.lan" | sudo tee -a /etc/hosts
+echo "127.0.0.1 accueil.homelab.lan jellyfin.homelab.lan vault.homelab.lan fichiers.homelab.lan grafana.homelab.lan prometheus.homelab.lan" | sudo tee -a /etc/hosts
 ```
 
 ### Étape 3 — L'infrastructure (Terraform, AT1)
@@ -115,31 +117,61 @@ make up
 ```
 La première fois, Docker télécharge les images (quelques minutes). Ensuite c'est instantané.
 
+### Étape 4 bis — Les tests de mon appli (une seule fois : créer l'environnement Python)
+```bash
+cd app && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && cd ..
+make test
+```
+
 ### Étape 5 — J'utilise mon homelab
 J'ouvre **https://accueil.homelab.lan** (le navigateur affichera un avertissement HTTPS la première
 fois : c'est normal, c'est mon certificat perso → « Continuer »). De là, j'accède à tout.
 - Jellyfin : je crée mon compte, j'ajoute ma bibliothèque `/media`.
 - Vaultwarden : je crée mon compte, j'installe l'extension Bitwarden.
 - Nextcloud : je crée mon compte admin.
-- Grafana : je me connecte avec `admin` + mon `GRAFANA_PASSWORD`, mon tableau de bord est déjà là.
+- Grafana : je me connecte avec `admin` + mon `GRAFANA_PASSWORD`, mon tableau de bord est déjà là
+  (état des services, CPU, RAM, et en bas : disponibilité, temps de réponse, erreurs, accès refusés).
 
 ### Étape 6 — Les sauvegardes
 ```bash
 make backup           # une sauvegarde maintenant
 ```
-Pour la faire chaque nuit à 2h30, j'ajoute une ligne à `crontab -e` :
+Pour la faire chaque jour à 10h30 (ma tour est allumée à cette heure-là), j'ajoute une ligne à `crontab -e` :
 ```
-30 2 * * * /home/souktani/Documents/Homelab/scripts/backup.sh >> /home/souktani/homelab-backups/backup.log 2>&1
+30 10 * * * /home/souktani/Documents/projects/Homelab/Homelab/scripts/backup.sh >> /home/souktani/homelab-backups/backup.log 2>&1
 ```
+Une sauvegarde ne compte que si on sait la **restaurer** : je l'ai testée en décompressant une archive
+dans un volume de test (`docker volume create test-restauration`).
 
 ### Étape 7 — GitHub et la CI/CD (AT2)
 Je crée un repo GitHub (le `.env` et `media/` ne partent pas, grâce au `.gitignore`), je pousse, et la
 pipeline `.github/workflows/ci.yml` se lance toute seule : tests → build → publication de l'image.
 
 ### Étape 8 — Les alertes Discord (AT3)
-Dans un salon Discord : Paramètres → Intégrations → Webhooks → copier l'URL, et la coller dans
-`monitoring/alertmanager.yml` (en ajoutant `/alertmanager` à la fin). Quand un service tombe, je suis
-prévenu.
+Dans un salon Discord : Modifier le salon → Intégrations → Webhooks → copier l'URL. Cette URL est un
+**secret** : je la colle telle quelle dans le fichier `monitoring/discord_webhook_url` (ignoré par Git),
+jamais dans `alertmanager.yml`.
+```bash
+nano monitoring/discord_webhook_url
+chmod 644 monitoring/discord_webhook_url   # Alertmanager tourne en "nobody" : il doit pouvoir le lire
+docker compose up -d alertmanager
+```
+Quand un service tombe (ou que Prometheus n'arrive plus à lire une cible), je suis prévenu sur Discord.
+
+### Étape 9 — La production dans le cloud (AT1 + AT2)
+Ma tour est la **préproduction** : j'y teste tout. La **production** est un serveur Hetzner (payé à l'heure) créé par
+Terraform, qui fait tourner le **même** `compose.yaml`.
+1. Une clé SSH réservée à la CI (déjà créée) : `~/.ssh/homelab_deploy` ; sa partie publique est dans
+   `terraform/production/cles/deploiement.pub`.
+2. Créer le serveur : voir `terraform/README.md` (jeton Hetzner, puis `terraform apply` dans `terraform/production`).
+3. Sur le serveur (`ssh leo@IP`) : `cd Homelab`, créer le `.env` (avec `DOMAINE=` mon domaine et
+   `CADDY_TLS=` mon e-mail), le fichier `monitoring/discord_webhook_url`, `mkdir media`, puis
+   `docker compose up -d`.
+4. Dans GitHub (Settings → Secrets and variables → Actions) : la variable `PROD_IP` et le secret
+   `PROD_CLE_SSH` (le contenu de `~/.ssh/homelab_deploy`).
+
+Ensuite, chaque `git push` sur `main` : tests → image publiée sur GHCR → **la production se met à
+jour toute seule**. C'est le déploiement continu.
 
 ### Pour tout arrêter
 ```bash
@@ -164,6 +196,11 @@ make infra-destroy    # supprime le réseau
 - **Jamais** de `.env`, de mot de passe ou de dossier `media/` sur GitHub (le `.gitignore` s'en charge).
 - Les secrets passent par le `.env` (pour Compose) et par des variables (pour Terraform).
 - Vaultwarden contient mes **vrais** mots de passe : il est sauvegardé dès le premier jour.
+- Le webhook Discord est un secret : il vit dans `monitoring/discord_webhook_url` (ignoré par Git).
+- Seul Caddy publie des ports (80/443) : tous les autres services sont cachés sur le réseau privé.
+- Chaque conteneur a une **limite de RAM et de CPU** (`mem_limit`, `cpus`) : un service qui s'emballe
+  est arrêté seul, il ne fait pas tomber toute la machine.
+- Jellyfin lit mes films en **lecture seule** (`:ro`) : moindre privilège.
 
 ## 8. Pour l'examen
 Ce projet couvre **AT1** (Terraform/infra), **AT2** (Docker + CI/CD + déploiement), **AT3**

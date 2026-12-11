@@ -14,7 +14,7 @@ ce que je montre, dans quels fichiers, la commande à démontrer en live, et ce 
 **Ce que je montre :** Terraform crée mon infrastructure (le réseau en local, et une vraie machine cloud
 dans l'exemple), de façon reproductible.
 
-- **Fichiers :** `terraform/main.tf`, `variables.tf`, `outputs.tf`, et `terraform/cloud-exemple/main.tf`
+- **Fichiers :** `terraform/main.tf`, `variables.tf`, `outputs.tf`, et `terraform/production/main.tf` + `cloud-init.yaml`
 - **Démo live :**
   ```bash
   cd terraform
@@ -28,7 +28,11 @@ dans l'exemple), de façon reproductible.
   - La différence entre `plan` (montre) et `apply` (fait).
   - Le *state* Terraform : le fichier où Terraform note ce qu'il a créé.
   - Passer du local au cloud = **changer de provider** (`docker` → `hcloud`), même principe.
-  - Les secrets (jeton cloud) sont une variable `sensitive`, jamais en dur.
+  - Choix du cloud (situation de recherche) : Azure refusé (blocage du compte), AWS sans crédits,
+    Oracle gratuit mais « Out of host capacity » → **Hetzner**, payé à l'heure (quelques centimes :
+    je crée la prod pour les démos puis `terraform destroy`). Changer de cloud = changer de provider.
+  - Aucun secret dans le code : le jeton Hetzner est une variable `sensitive`, saisie avec `read -s` (jamais écrite) ; seules les clés SSH
+    **publiques** sont dans le dépôt.
 
 ---
 
@@ -81,6 +85,25 @@ un service tombe.
   - La différence entre « est-ce que ça répond ? » (mon appli, Uptime) et « pourquoi ça va mal ? »
     (Prometheus : CPU, disque, RAM).
   - Pourquoi surveiller **avant** la panne (disque à 85 % → j'agis avant le 100 %).
+
+### Mes indicateurs de qualité de service (CP9)
+Caddy mesure **chaque requête des visiteurs** (temps de réponse et code HTTP), séparément pour chaque
+site. Prometheus les lit sur le port interne `caddy:2020` (non publié : invisible de l'extérieur).
+
+| Indicateur | Ce qu'il mesure | Objectif | Alerte |
+|---|---|---|---|
+| **Disponibilité (SLA)** | % du temps où mes services sont en ligne, sur 30 jours | ≥ 99 % (≈ 7 h de panne max par mois) | `ServiceEnPanne`, `CibleInjoignable` |
+| **Temps de réponse** | le temps sous lequel répondent 95 % des requêtes (95e centile) | < 1 seconde | `SiteLent` |
+| **Taux d'erreurs** | % de réponses 5xx (le serveur a échoué) | < 5 % | `TropDErreurs` |
+| **Sécurité** | nombre d'accès refusés (401/403) par minute | pas de pic anormal | (à surveiller sur le graphique) |
+
+- **SLA / SLO**, à savoir dire : le **SLA** est la promesse faite au client (« 99 % de disponibilité ») ;
+  l'**indicateur** (SLI) est la mesure réelle ; l'**objectif** (SLO) est le seuil que je me fixe.
+- **Pourquoi le 95e centile et pas la moyenne ?** La moyenne cache les visiteurs qui attendent
+  longtemps. Le 95e centile dit : « 95 visiteurs sur 100 ont attendu moins que ça ».
+- **Pourquoi compter les 401/403 ?** Un pic soudain = quelqu'un essaie de deviner un mot de passe
+  (attaque par force brute). En production, fail2ban bloque en plus ces adresses.
+- **Test fait :** 5 connexions refusées sur Vaultwarden → le graphique « accès refusés » a bien monté.
 
 ---
 

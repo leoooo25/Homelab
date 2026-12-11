@@ -16,6 +16,11 @@ services:
     image: caddy:2
     container_name: caddy
     restart: unless-stopped
+    mem_limit: 256m   # RAM maximale du conteneur
+    cpus: 0.5        # part de processeur maximale
+    environment:
+      DOMAINE: ${DOMAINE}         # homelab.lan (préprod) ou le vrai domaine (prod)
+      CADDY_TLS: ${CADDY_TLS}     # "internal" (préprod) ou mon e-mail (prod, Let's Encrypt)
     ports:
       - "80:80"
       - "443:443"
@@ -25,12 +30,15 @@ services:
     networks: [homelab]
 
   # --- Mon appli maison : la page d'accueil (AT2) --------------------------
-  # C'est MON code (dossier app/). "build: ./app" = Docker la construit à partir
-  # de mon Dockerfile. En production, on remplace par l'image publiée par la CI.
+  # C'est MON code (dossier app/). Sur ma tour, "build" construit l'image depuis mon Dockerfile.
+  # En production, "image" = l'image construite et publiée par la CI sur GHCR (docker compose pull).
   accueil:
-    build: ./app
+    build: ./app                                      # sur ma tour : je construis l'image
+    image: ghcr.io/leoooo25/homelab-accueil:latest    # en prod : je télécharge l'image publiée par la CI
     container_name: accueil
     restart: unless-stopped
+    mem_limit: 256m   # RAM maximale du conteneur
+    cpus: 0.5        # part de processeur maximale
     environment:
       DOMAINE: ${DOMAINE}
     networks: [homelab]
@@ -41,6 +49,8 @@ services:
     image: jellyfin/jellyfin:latest
     container_name: jellyfin
     restart: unless-stopped
+    mem_limit: 2g   # RAM maximale du conteneur
+    cpus: 2.0        # part de processeur maximale
     environment:
       TZ: ${TZ}
     volumes:
@@ -54,6 +64,8 @@ services:
     image: vaultwarden/server:latest
     container_name: vaultwarden
     restart: unless-stopped
+    mem_limit: 256m   # RAM maximale du conteneur
+    cpus: 0.5        # part de processeur maximale
     environment:
       ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN}
       DOMAIN: https://vault.${DOMAINE}
@@ -68,6 +80,8 @@ services:
     image: nextcloud:stable
     container_name: nextcloud
     restart: unless-stopped
+    mem_limit: 1g   # RAM maximale du conteneur
+    cpus: 1.0        # part de processeur maximale
     depends_on:
       - nextcloud-db
     environment:
@@ -76,6 +90,8 @@ services:
       POSTGRES_USER: ${NEXTCLOUD_DB_USER}
       POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
       NEXTCLOUD_TRUSTED_DOMAINS: fichiers.${DOMAINE}
+      OVERWRITEPROTOCOL: https
+      TRUSTED_PROXIES: 172.18.0.0/16
     volumes:
       - nextcloud_data:/var/www/html
     networks: [homelab]
@@ -84,6 +100,8 @@ services:
     image: postgres:16
     container_name: nextcloud-db
     restart: unless-stopped
+    mem_limit: 256m   # RAM maximale du conteneur
+    cpus: 0.5        # part de processeur maximale
     environment:
       POSTGRES_DB: ${NEXTCLOUD_DB_NAME}
       POSTGRES_USER: ${NEXTCLOUD_DB_USER}
@@ -97,6 +115,8 @@ services:
     image: prom/prometheus:latest
     container_name: prometheus
     restart: unless-stopped
+    mem_limit: 512m   # RAM maximale du conteneur
+    cpus: 0.5        # part de processeur maximale
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/alertes.yml:/etc/prometheus/alertes.yml:ro
@@ -108,8 +128,11 @@ services:
     image: prom/alertmanager:latest
     container_name: alertmanager
     restart: unless-stopped
+    mem_limit: 256m   # RAM maximale du conteneur
+    cpus: 0.5        # part de processeur maximale
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./monitoring/discord_webhook_url:/etc/alertmanager/discord_webhook_url:ro
     networks: [homelab]
 
   # --- Grafana : affiche les mesures en graphiques ------------------------
@@ -117,6 +140,8 @@ services:
     image: grafana/grafana:latest
     container_name: grafana
     restart: unless-stopped
+    mem_limit: 1g   # RAM maximale du conteneur
+    cpus: 0.5        # part de processeur maximale
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
     volumes:
@@ -129,6 +154,8 @@ services:
     image: gcr.io/cadvisor/cadvisor:latest
     container_name: cadvisor
     restart: unless-stopped
+    mem_limit: 512m   # RAM maximale du conteneur
+    cpus: 0.5        # part de processeur maximale
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -141,6 +168,8 @@ services:
     image: prom/node-exporter:latest
     container_name: node-exporter
     restart: unless-stopped
+    mem_limit: 256m   # RAM maximale du conteneur
+    cpus: 0.5        # part de processeur maximale
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro

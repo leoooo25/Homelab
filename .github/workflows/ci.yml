@@ -4,7 +4,8 @@
 #   1. job "tests"    : lance les tests de mon appli (pytest) + vérifie que le compose est valide
 #   2. job "image"    : SI les tests passent ET qu'on est sur main, construit l'image de mon
 #                       appli et la publie sur GHCR (le registre d'images de GitHub).
-# Si un test casse, l'image n'est pas publiée : je ne déploie jamais du code cassé.
+#   3. job "deploiement" : se connecte en SSH à mon serveur de production et le met à jour.
+# Si un test casse, rien n'est publié ni déployé : je ne déploie jamais du code cassé.
 
 name: CI
 
@@ -38,12 +39,21 @@ jobs:
       - name: Vérifier que le compose est valide
         run: docker compose config --quiet
 
+      - name: Installer Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Vérifier le code Terraform (format + syntaxe)
+        run: |
+          terraform -chdir=terraform/production fmt -check
+          terraform -chdir=terraform/production init -backend=false
+          terraform -chdir=terraform/production validate
+
   # -------------------------------------------------------------------
   # JOB 2 — Construire et publier l'image de l'appli
   # -------------------------------------------------------------------
   image:
     needs: tests                      # ne démarre QUE si les tests ont réussi
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' # ne démarre QUE sur la branche main
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -65,3 +75,24 @@ jobs:
           context: ./app
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/homelab-accueil:latest
+
+  # -------------------------------------------------------------------
+  # JOB 3 — Déployer en production (le déploiement CONTINU)
+  # -------------------------------------------------------------------
+  # Ne tourne que si l'image a été publiée, et si j'ai renseigné l'IP du serveur
+  # dans GitHub (Settings → Secrets and variables → Actions → Variables : PROD_IP).
+  deploiement:
+    needs: image
+    if: github.ref == 'refs/heads/main' && vars.PROD_IP != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Préparer la clé SSH de déploiement
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.PROD_CLE_SSH }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan ${{ vars.PROD_IP }} >> ~/.ssh/known_hosts
+
+      - name: Mettre à jour la production
+        # Sur le serveur : récupérer le dernier code, télécharger la nouvelle image, relancer.
+        run: ssh leo@${{ vars.PROD_IP }} "cd Homelab && git pull && docker compose pull accueil && docker compose up -d --no-build"

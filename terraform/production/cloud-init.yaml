@@ -1,0 +1,54 @@
+#cloud-config
+# cloud-init.yaml — le script qui configure mon serveur TOUT SEUL, au 1er démarrage.
+#
+# C'est mon "script de création de serveur" (CP1) et mon durcissement de sécurité (CP3),
+# d'après les recommandations de l'ANSSI pour un serveur Linux :
+#   - connexion SSH par clé uniquement, pas de mot de passe, pas de root
+#   - pare-feu sur la machine (en plus du pare-feu Hetzner)
+#   - fail2ban bloque les adresses qui essaient de deviner un accès
+#   - mises à jour de sécurité installées automatiquement
+
+# Mettre à jour le système et installer les outils de sécurité.
+package_update: true
+package_upgrade: true
+packages:
+  - ufw                  # pare-feu de la machine
+  - fail2ban             # bannit les IP qui ratent trop de connexions SSH
+  - unattended-upgrades  # mises à jour de sécurité automatiques
+  - git                  # pour récupérer le code de mon projet
+
+# Mon utilisateur à moi (on ne travaille jamais en root).
+users:
+  - name: leo
+    groups: sudo
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - ${cle_ssh}           # ma clé à moi
+      - ${cle_deploiement}   # la clé de la CI GitHub, pour le déploiement continu
+
+# Durcissement SSH : un fichier de réglages ajouté à la config de SSH.
+write_files:
+  - path: /etc/ssh/sshd_config.d/durcissement.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+
+# Les commandes lancées à la fin, dans l'ordre.
+runcmd:
+  # Pare-feu : tout refuser en entrée, sauf SSH et le web.
+  - ufw default deny incoming
+  - ufw allow 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443/tcp
+  - ufw --force enable
+  # Appliquer le durcissement SSH.
+  - systemctl restart ssh
+  # Installer Docker, et autoriser mon utilisateur à s'en servir.
+  - curl -fsSL https://get.docker.com | sh
+  - usermod -aG docker leo
+  # Créer le réseau partagé par mes conteneurs (comme Terraform le fait sur ma tour).
+  - docker network create homelab
+  # Récupérer le code du projet dans le dossier de mon utilisateur.
+  - git clone https://github.com/leoooo25/Homelab.git /home/leo/Homelab
+  - chown -R leo:leo /home/leo/Homelab

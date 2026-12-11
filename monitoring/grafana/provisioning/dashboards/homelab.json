@@ -4,44 +4,196 @@
   "schemaVersion": 39,
   "version": 1,
   "refresh": "30s",
-  "time": { "from": "now-1h", "to": "now" },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
   "panels": [
     {
       "id": 1,
       "type": "stat",
       "title": "Services en ligne",
-      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
       "targets": [
-        { "expr": "sum(homelab_service_up)", "legendFormat": "en ligne" }
+        {
+          "expr": "sum(homelab_service_up)",
+          "legendFormat": "en ligne"
+        }
       ]
     },
     {
       "id": 2,
       "type": "timeseries",
       "title": "Utilisation du processeur (%)",
-      "gridPos": { "h": 6, "w": 16, "x": 8, "y": 0 },
+      "gridPos": {
+        "h": 6,
+        "w": 16,
+        "x": 8,
+        "y": 0
+      },
       "targets": [
-        { "expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)", "legendFormat": "CPU %" }
+        {
+          "expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
+          "legendFormat": "CPU %"
+        }
       ]
     },
     {
       "id": 3,
       "type": "timeseries",
       "title": "Mémoire utilisée par conteneur (Mo)",
-      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 6 },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
       "targets": [
-        { "expr": "container_memory_usage_bytes{name!=\"\"} / 1024 / 1024", "legendFormat": "{{name}}" }
+        {
+          "expr": "container_memory_usage_bytes{name!=\"\"} / 1024 / 1024",
+          "legendFormat": "{{name}}"
+        }
       ]
     },
     {
       "id": 4,
       "type": "state-timeline",
       "title": "État de chaque service (vert = en ligne)",
-      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 13 },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
       "targets": [
-        { "expr": "homelab_service_up", "legendFormat": "{{service}}" }
+        {
+          "expr": "homelab_service_up",
+          "legendFormat": "{{service}}"
+        }
       ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Disponibilité sur 30 jours (objectif SLA : 99 %)",
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 0,
+        "y": 20
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 99
+              }
+            ]
+          }
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background"
+      },
+      "targets": [
+        {
+          "expr": "avg(avg_over_time(homelab_service_up[30d])) * 100",
+          "legendFormat": "disponibilité"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Temps de réponse : 95 % des requêtes répondent en moins de… (secondes)",
+      "gridPos": {
+        "h": 7,
+        "w": 18,
+        "x": 6,
+        "y": 20
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (host, le) (rate(caddy_http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{host}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Erreurs serveur 5xx (% des requêtes)",
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 27
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "0"
+        }
+      },
+      "targets": [
+        {
+          "expr": "100 * sum by (host) (rate(caddy_http_request_duration_seconds_count{code=~\"5..\"}[5m])) / sum by (host) (rate(caddy_http_request_duration_seconds_count[5m]))",
+          "legendFormat": "{{host}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Sécurité : accès refusés 401/403 (par minute)",
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 27
+      },
+      "targets": [
+        {
+          "expr": "sum by (host) (rate(caddy_http_request_duration_seconds_count{code=~\"401|403\"}[5m])) * 60",
+          "legendFormat": "{{host}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0"
+        }
+      }
     }
   ]
 }
