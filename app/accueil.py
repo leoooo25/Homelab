@@ -17,12 +17,18 @@ app = Flask(__name__)
 
 # La liste de mes services : un nom affiché, et l'adresse interne à tester.
 # "adresse" utilise le nom du conteneur (Docker résout le nom tout seul sur le réseau).
+# "icone" et "description" servent seulement à l'affichage de la page d'accueil.
 SERVICES = [
-    {"nom": "Films & séries", "cle": "jellyfin", "url": "http://jellyfin:8096", "lien": "jellyfin"},
-    {"nom": "Mots de passe", "cle": "vaultwarden", "url": "http://vaultwarden:80", "lien": "vault"},
-    {"nom": "Fichiers", "cle": "nextcloud", "url": "http://nextcloud:80/status.php", "lien": "fichiers"},
-    {"nom": "Graphiques", "cle": "grafana", "url": "http://grafana:3000/api/health", "lien": "grafana"},
-    {"nom": "Supervision", "cle": "prometheus", "url": "http://prometheus:9090/-/healthy", "lien": "prometheus"},
+    {"nom": "Films & séries", "cle": "jellyfin", "url": "http://jellyfin:8096", "lien": "jellyfin",
+     "icone": "🎬", "description": "Jellyfin · mes films et séries en streaming"},
+    {"nom": "Mots de passe", "cle": "vaultwarden", "url": "http://vaultwarden:80", "lien": "vault",
+     "icone": "🔐", "description": "Vaultwarden · coffre-fort de mots de passe"},
+    {"nom": "Fichiers", "cle": "nextcloud", "url": "http://nextcloud:80/status.php", "lien": "fichiers",
+     "icone": "📁", "description": "Nextcloud · mon cloud personnel"},
+    {"nom": "Graphiques", "cle": "grafana", "url": "http://grafana:3000/api/health", "lien": "grafana",
+     "icone": "📊", "description": "Grafana · tableaux de bord de supervision"},
+    {"nom": "Supervision", "cle": "prometheus", "url": "http://prometheus:9090/-/healthy", "lien": "prometheus",
+     "icone": "📡", "description": "Prometheus · mesures et alertes"},
 ]
 
 # Le nom de domaine de base, lu dans l'environnement (voir le fichier .env).

@@ -5,35 +5,154 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mon homelab</title>
   <style>
-    /* Du CSS simple : un fond sombre, des cartes, un voyant vert ou rouge. */
-    body { font-family: sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 40px; }
-    h1 { font-weight: 800; }
-    p.sous { color: #94a3b8; margin-top: 0; }
-    .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-top: 30px; }
-    .carte { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; text-decoration: none; color: inherit; display: block; }
-    .carte:hover { border-color: #64748b; }
-    .nom { font-size: 18px; font-weight: 700; }
-    .etat { margin-top: 10px; font-size: 14px; }
-    .voyant { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
-    .ok { background: #22c55e; }
-    .ko { background: #ef4444; }
+    /* Que du HTML + CSS : pas de JavaScript, pas de police ni de librairie externe
+       (la page ne contacte aucun autre site : plus rapide et plus respectueux de la vie privée). */
+
+    /* Les couleurs, définies une seule fois et réutilisées partout. */
+    :root {
+      --fond: #0b1020;
+      --carte: rgba(255, 255, 255, 0.04);
+      --bord: rgba(255, 255, 255, 0.08);
+      --texte: #e6e9f2;
+      --gris: #8b93a7;
+      --accent: #7c8cff;
+      --vert: #34d399;
+      --rouge: #f87171;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--texte);
+      /* Deux halos de couleur flous sur un fond sombre. */
+      background:
+        radial-gradient(600px circle at 15% 0%, rgba(124, 140, 255, 0.18), transparent 60%),
+        radial-gradient(500px circle at 90% 10%, rgba(52, 211, 153, 0.10), transparent 60%),
+        var(--fond);
+    }
+
+    .page { max-width: 1000px; margin: 0 auto; padding: 64px 24px 40px; }
+
+    /* ---------- En-tête ---------- */
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      border: 1px solid var(--bord); background: var(--carte);
+      font-size: 13px; color: var(--gris);
+    }
+    h1 {
+      margin: 20px 0 8px;
+      font-size: clamp(36px, 6vw, 56px);
+      font-weight: 800; letter-spacing: -0.03em;
+      /* Texte en dégradé. */
+      background: linear-gradient(90deg, #ffffff, var(--accent));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .sous { margin: 0; color: var(--gris); font-size: 17px; }
+
+    /* ---------- Cartes des services ---------- */
+    .grille {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px; margin-top: 44px;
+    }
+    .carte {
+      display: flex; flex-direction: column; gap: 14px;
+      padding: 22px; border-radius: 16px;
+      background: var(--carte); border: 1px solid var(--bord);
+      color: inherit; text-decoration: none;
+      transition: transform 0.2s, border-color 0.2s, background 0.2s;
+    }
+    .carte:hover {
+      transform: translateY(-4px);
+      border-color: rgba(124, 140, 255, 0.5);
+      background: rgba(124, 140, 255, 0.07);
+    }
+    .haut { display: flex; align-items: center; justify-content: space-between; }
+    .icone {
+      width: 48px; height: 48px; border-radius: 12px;
+      display: grid; place-items: center; font-size: 24px;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .nom { font-size: 19px; font-weight: 700; }
+    .description { color: var(--gris); font-size: 14px; margin-top: 4px; }
+    .adresse { font-family: ui-monospace, monospace; font-size: 12px; color: var(--accent); }
+
+    /* ---------- Pastille d'état (verte ou rouge) ---------- */
+    .etat {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 600;
+    }
+    .etat.ok { color: var(--vert); background: rgba(52, 211, 153, 0.12); }
+    .etat.ko { color: var(--rouge); background: rgba(248, 113, 113, 0.12); }
+    .voyant { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    /* Le voyant vert « respire » doucement. */
+    .ok .voyant { animation: pulse 2s infinite; }
+    @keyframes pulse {
+      0%   { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6); }
+      100% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+    }
+
+    /* ---------- Pied de page ---------- */
+    footer {
+      margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--bord);
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      color: var(--gris); font-size: 13px;
+    }
+    .techno {
+      padding: 4px 10px; border-radius: 8px;
+      border: 1px solid var(--bord); background: var(--carte);
+    }
   </style>
 </head>
 <body>
-  <h1>Mon homelab</h1>
-  <p class="sous">Mis à jour automatiquement par ma CI/CD.</p>
+  <main class="page">
 
-  <div class="grille">
-    <!-- Flask remplace cette boucle par une carte pour chaque service. -->
-    {% for s in services %}
-    <a class="carte" href="https://{{ s.lien }}.{{ domaine }}">
-      <div class="nom">{{ s.nom }}</div>
-      <div class="etat">
-        <span class="voyant {{ 'ok' if s.en_ligne else 'ko' }}"></span>
-        {{ "En ligne" if s.en_ligne else "Hors ligne" }}
-      </div>
-    </a>
-    {% endfor %}
-  </div>
+    <!-- Compte des services en ligne (calculé par Jinja, côté serveur). -->
+    {% set nb_en_ligne = services | selectattr("en_ligne") | list | length %}
+
+    <span class="badge">
+      <span class="etat {{ 'ok' if nb_en_ligne == services | length else 'ko' }}"><span class="voyant"></span></span>
+      {{ nb_en_ligne }} / {{ services | length }} services en ligne
+    </span>
+
+    <h1>Mon homelab</h1>
+    <p class="sous">Mon cloud privé, auto-hébergé, sécurisé et supervisé. Mis à jour automatiquement par ma CI/CD.</p>
+
+    <div class="grille">
+      <!-- Flask remplace cette boucle par une carte pour chaque service. -->
+      {% for s in services %}
+      <a class="carte" href="https://{{ s.lien }}.{{ domaine }}">
+        <div class="haut">
+          <div class="icone">{{ s.icone }}</div>
+          <span class="etat {{ 'ok' if s.en_ligne else 'ko' }}">
+            <span class="voyant"></span>
+            {{ "En ligne" if s.en_ligne else "Hors ligne" }}
+          </span>
+        </div>
+        <div>
+          <div class="nom">{{ s.nom }}</div>
+          <div class="description">{{ s.description }}</div>
+        </div>
+        <div class="adresse">{{ s.lien }}.{{ domaine }}</div>
+      </a>
+      {% endfor %}
+    </div>
+
+    <footer>
+      <span>Propulsé par</span>
+      <span class="techno">Docker</span>
+      <span class="techno">Caddy</span>
+      <span class="techno">Terraform</span>
+      <span class="techno">GitHub Actions</span>
+      <span class="techno">Prometheus</span>
+      <span class="techno">Grafana</span>
+    </footer>
+
+  </main>
 </body>
 </html>
