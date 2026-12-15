@@ -62,7 +62,7 @@
       },
       "targets": [
         {
-          "expr": "container_memory_usage_bytes{name!=\"\"} / 1024 / 1024",
+          "expr": "container_memory_working_set_bytes{container_label_com_docker_compose_project=\"homelab\"} / 1024 / 1024",
           "legendFormat": "{{name}}"
         }
       ]
@@ -145,7 +145,7 @@
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (host, le) (rate(caddy_http_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (host, le) (rate(caddy_http_request_duration_seconds_bucket{host!=\"_other\"}[5m])))",
           "legendFormat": "{{host}}"
         }
       ]

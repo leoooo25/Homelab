@@ -75,6 +75,7 @@ Homelab/
 ├── caddy/Caddyfile     le reverse proxy (qui envoie où)
 ├── monitoring/         Prometheus, Alertmanager, les alertes, Grafana
 ├── terraform/          l'infra en code (réseau local + serveur de production)
+├── kubernetes/         mon appli sur Kubernetes (test local avec Minikube)
 ├── scripts/backup.sh   la sauvegarde
 └── .github/workflows/  la pipeline CI/CD
 ```
@@ -172,6 +173,18 @@ Terraform, qui fait tourner le **même** `compose.yaml`.
 
 Ensuite, chaque `git push` sur `main` : tests → image publiée sur GHCR → **la production se met à
 jour toute seule**. C'est le déploiement continu.
+
+### Étape 10 — Kubernetes, en test local (AT2)
+Mon homelab tourne avec Compose : sur une seule machine, ça suffit. `kubernetes/accueil.yaml` prépare la suite :
+mon appli accueil, en 2 copies, dans Minikube (un Kubernetes de test sur ma tour).
+```bash
+minikube start
+kubectl apply -f kubernetes/accueil.yaml
+kubectl get pods                       # 2 copies "Running"
+minikube stop                          # j'éteins quand j'ai fini
+```
+Dans Minikube, l'appli affiche tous les services « Hors ligne » : c'est normal, ils tournent dans Compose,
+sur un autre réseau.
 
 ### Pour tout arrêter
 ```bash

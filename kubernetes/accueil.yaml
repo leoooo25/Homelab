@@ -1,0 +1,65 @@
+# accueil.yaml — mon appli "accueil" sur Kubernetes (testée en local avec Minikube)
+#
+# Mon homelab tourne avec Docker Compose : pour une seule machine, ça suffit.
+# Ici je prépare la suite : si l'entreprise grandit, Kubernetes sait faire 2 choses en plus :
+#   - garder plusieurs copies de l'appli, et remplacer toute seule une copie qui tombe
+#   - mettre à jour l'appli sans coupure, et revenir en arrière en une commande
+#
+# Utilisation :
+#   minikube start
+#   kubectl apply -f kubernetes/accueil.yaml
+#   kubectl get pods
+
+# 1. Le Deployment : QUOI faire tourner, et en combien de copies.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: accueil
+spec:
+  replicas: 2                # 2 copies (pods) : si l'une tombe, l'autre répond
+  selector:
+    matchLabels:
+      app: accueil           # ce Deployment gère les pods qui portent cette étiquette
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0      # mise à jour : on n'arrête jamais une copie...
+      maxSurge: 1            # ...avant que sa remplaçante soit prête
+  template:                  # le modèle de chaque pod
+    metadata:
+      labels:
+        app: accueil
+    spec:
+      containers:
+        - name: accueil
+          image: ghcr.io/leoooo25/homelab-accueil:latest   # la MÊME image que ma production
+          ports:
+            - containerPort: 5000
+          resources:
+            limits:          # comme mem_limit et cpus dans compose.yaml
+              memory: 256Mi
+              cpu: 500m      # 500 millièmes = un demi-processeur
+          readinessProbe:    # "es-tu prête ?" Sinon, elle ne reçoit pas de visiteurs
+            httpGet:
+              path: /health
+              port: 5000
+          livenessProbe:     # "es-tu vivante ?" Sinon, Kubernetes la redémarre
+            httpGet:
+              path: /health
+              port: 5000
+          lifecycle:
+            preStop:         # avant l'arrêt d'une copie : attendre 5 s, le temps que
+              sleep:         # Kubernetes arrête de lui envoyer des visiteurs (sinon : erreurs)
+                seconds: 5
+---
+# 2. Le Service : une adresse fixe devant les 2 copies, qui partage les visiteurs entre elles.
+apiVersion: v1
+kind: Service
+metadata:
+  name: accueil
+spec:
+  type: NodePort
+  selector:
+    app: accueil
+  ports:
+    - port: 5000
+      nodePort: 30080        # appli visible sur http://<ip de minikube>:30080
