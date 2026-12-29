@@ -1,7 +1,7 @@
 #cloud-config
 # cloud-init.yaml — le script qui configure mon serveur TOUT SEUL, au 1er démarrage.
 #
-# C'est mon "script de création de serveur" (CP1) et mon durcissement de sécurité (CP3),
+# Il crée mon utilisateur, installe Docker et durcit la sécurité du serveur,
 # d'après les recommandations de l'ANSSI pour un serveur Linux :
 #   - connexion SSH par clé uniquement, pas de mot de passe, pas de root
 #   - pare-feu sur la machine (en plus du pare-feu Hetzner)

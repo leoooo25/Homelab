@@ -3,7 +3,7 @@
 # "docker compose up -d" lance TOUS les services ensemble. "docker compose down" les arrête.
 # Chaque service tourne dans son conteneur isolé, et ils se parlent par leur NOM sur le
 # réseau "homelab". Ce réseau est créé par Terraform (voir le dossier terraform/) : c'est
-# le lien entre mon infra (AT1) et mes applications (AT2).
+# le lien entre mon infra et mes applications.
 #
 # Les mots de passe et réglages personnels sont dans le fichier .env (jamais sur GitHub).
 
@@ -30,7 +30,7 @@ services:
       - caddy_data:/data                            # il y garde ses certificats HTTPS
     networks: [homelab]
 
-  # --- Mon appli maison : la page d'accueil (AT2) --------------------------
+  # --- Mon appli maison : la page d'accueil --------------------------------
   # C'est MON code (dossier app/). Sur ma tour, "build" construit l'image depuis mon Dockerfile.
   # En production, "image" = l'image construite et publiée par la CI sur GHCR (docker compose pull).
   accueil:
@@ -112,7 +112,7 @@ services:
       - nextcloud_db:/var/lib/postgresql/data
     networks: [homelab]
 
-  # --- La supervision (AT3) : Prometheus collecte les mesures -------------
+  # --- La supervision : Prometheus collecte les mesures -------------------
   prometheus:
     image: prom/prometheus:latest
     container_name: prometheus

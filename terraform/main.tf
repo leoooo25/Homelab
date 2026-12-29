@@ -8,7 +8,7 @@
 #
 # Ici, Terraform crée le RÉSEAU sur lequel tous mes conteneurs vont se parler.
 # C'est le lien entre mon infra (ce fichier) et mes applications (compose.yaml, qui
-# utilise ce réseau en "external"). C'est l'esprit de l'AT1 : automatiser l'infra.
+# utilise ce réseau en "external"). Le but : automatiser l'infra.
 # Pour le serveur de production dans le cloud, voir le dossier production/.
 
 terraform {

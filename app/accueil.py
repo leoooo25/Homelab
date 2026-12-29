@@ -6,8 +6,8 @@
 #   3. "/metrics"  : expose, au format Prometheus, l'état de chaque service (1 = en ligne, 0 = en panne)
 #
 # C'est VOLONTAIREMENT très simple : du Flask + des requêtes HTTP, rien d'autre.
-# C'est MON application dans le projet : c'est elle que la CI construit et déploie (AT2),
-# et c'est elle que Prometheus interroge pour les alertes (AT3).
+# C'est MON application dans le projet : c'est elle que la CI construit et déploie,
+# et c'est elle que Prometheus interroge pour les alertes.
 
 import os
 import requests

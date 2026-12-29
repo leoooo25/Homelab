@@ -1,4 +1,4 @@
-# ci.yml — mon intégration et déploiement continus (AT2)
+# ci.yml — mon intégration et déploiement continus
 #
 # À CHAQUE "git push", GitHub lance automatiquement cette pipeline :
 #   1. job "tests"    : lance les tests de mon appli (pytest) + vérifie que le compose est valide

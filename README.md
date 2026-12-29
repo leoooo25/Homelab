@@ -1,11 +1,10 @@
 # Mon Homelab
 
 Mon cloud personnel, auto-hébergé : mes films et séries, mes mots de passe et mes fichiers, le tout
-chez moi, dans des conteneurs Docker, surveillé et sauvegardé. C'est un **projet DevOps complet** : il
-couvre les 3 activités de mon examen (infra en code, déploiement continu, supervision).
+chez moi, dans des conteneurs Docker, surveillé et sauvegardé. C'est un **projet DevOps complet** :
+infrastructure en code, déploiement continu et supervision.
 
-> Lis ce README en entier une fois. Il explique **tout** le projet et comment le lancer. La fiche
-> `DOSSIER-EXAMEN.md` fait le lien précis avec les AT1/AT2/AT3 et mes points d'oral.
+> Ce README explique **tout** le projet et comment le lancer.
 
 ---
 
@@ -24,7 +23,7 @@ Derrière, il y a aussi **Caddy** (la porte d'entrée HTTPS), **Prometheus** (qu
 **Alertmanager** (qui me prévient sur Discord), **cAdvisor** et **node-exporter** (qui mesurent les
 conteneurs et la machine).
 
-## 2. L'architecture (le schéma à savoir redessiner)
+## 2. L'architecture
 
 ```
   Mon navigateur
@@ -48,16 +47,16 @@ Idée clé : **tout est du code**. Si le serveur disparaît, je relance `terrafo
 
 ## 3. Les technos, et pourquoi chacune
 
-| Techno | Son rôle | Pourquoi elle, et à quel AT |
+| Techno | Son rôle | Pourquoi elle |
 |---|---|---|
-| **Docker + Compose** | chaque service dans un conteneur isolé, tout décrit dans `compose.yaml` | le standard de la conteneurisation — **AT2** |
-| **Mon appli Flask** | la page d'accueil + expose l'état des services en `/metrics` | mon code à moi, testé et déployé — **AT2 / AT3** |
+| **Docker + Compose** | chaque service dans un conteneur isolé, tout décrit dans `compose.yaml` | le standard de la conteneurisation |
+| **Mon appli Flask** | la page d'accueil + expose l'état des services en `/metrics` | mon code à moi, testé et déployé |
 | **Caddy** | une adresse propre + HTTPS automatique pour chaque service | plus simple que Nginx, HTTPS en 3 lignes |
-| **GitHub Actions** | à chaque push : tests → build → publication de l'image | la pipeline CI/CD — **AT2** |
-| **Terraform** | crée le réseau (local) et le vrai serveur de production (Hetzner) | infra en code, reproductible — **AT1** |
-| **Prometheus** | collecte les mesures toutes les 15 s | le standard des métriques — **AT3** |
-| **Grafana** | affiche les mesures en graphiques | le standard des tableaux de bord — **AT3** |
-| **Alertmanager** | envoie les alertes (Discord) quand ça va mal | je suis prévenu avant la panne — **AT3** |
+| **GitHub Actions** | à chaque push : tests → build → publication de l'image | la pipeline CI/CD |
+| **Terraform** | crée le réseau (local) et le vrai serveur de production (Hetzner) | infra en code, reproductible |
+| **Prometheus** | collecte les mesures toutes les 15 s | le standard des métriques |
+| **Grafana** | affiche les mesures en graphiques | le standard des tableaux de bord |
+| **Alertmanager** | envoie les alertes (Discord) quand ça va mal | je suis prévenu avant la panne |
 | **tar + cron (backup.sh)** | sauvegarde mes données chaque jour | une sauvegarde, c'est non négociable |
 
 ## 4. L'arborescence du projet
@@ -104,14 +103,14 @@ Mon PC doit savoir que `*.homelab.lan` pointe vers lui. J'ajoute **une ligne** �
 echo "127.0.0.1 accueil.homelab.lan jellyfin.homelab.lan vault.homelab.lan fichiers.homelab.lan grafana.homelab.lan prometheus.homelab.lan" | sudo tee -a /etc/hosts
 ```
 
-### Étape 3 — L'infrastructure (Terraform, AT1)
+### Étape 3 — L'infrastructure (Terraform)
 ```bash
 make infra
 # équivaut à : cd terraform && terraform init && terraform apply
 ```
 Terraform crée le réseau `homelab` sur lequel tout va tourner.
 
-### Étape 4 — Les services (Docker Compose, AT2)
+### Étape 4 — Les services (Docker Compose)
 ```bash
 make up
 # équivaut à : docker compose up -d --build
@@ -144,11 +143,11 @@ Pour la faire chaque jour à 10h30 (ma tour est allumée à cette heure-là), j'
 Une sauvegarde ne compte que si on sait la **restaurer** : je l'ai testée en décompressant une archive
 dans un volume de test (`docker volume create test-restauration`).
 
-### Étape 7 — GitHub et la CI/CD (AT2)
+### Étape 7 — GitHub et la CI/CD
 Je crée un repo GitHub (le `.env` et `media/` ne partent pas, grâce au `.gitignore`), je pousse, et la
 pipeline `.github/workflows/ci.yml` se lance toute seule : tests → build → publication de l'image.
 
-### Étape 8 — Les alertes Discord (AT3)
+### Étape 8 — Les alertes Discord
 Dans un salon Discord : Modifier le salon → Intégrations → Webhooks → copier l'URL. Cette URL est un
 **secret** : je la colle telle quelle dans le fichier `monitoring/discord_webhook_url` (ignoré par Git),
 jamais dans `alertmanager.yml`.
@@ -159,7 +158,7 @@ docker compose up -d alertmanager
 ```
 Quand un service tombe (ou que Prometheus n'arrive plus à lire une cible), je suis prévenu sur Discord.
 
-### Étape 9 — La production dans le cloud (AT1 + AT2)
+### Étape 9 — La production dans le cloud
 Ma tour est la **préproduction** : j'y teste tout. La **production** est un serveur Hetzner (payé à l'heure) créé par
 Terraform, qui fait tourner le **même** `compose.yaml`.
 1. Une clé SSH réservée à la CI (déjà créée) : `~/.ssh/homelab_deploy` ; sa partie publique est dans
@@ -174,7 +173,7 @@ Terraform, qui fait tourner le **même** `compose.yaml`.
 Ensuite, chaque `git push` sur `main` : tests → image publiée sur GHCR → **la production se met à
 jour toute seule**. C'est le déploiement continu.
 
-### Étape 10 — Kubernetes, en test local (AT2)
+### Étape 10 — Kubernetes, en test local
 Mon homelab tourne avec Compose : sur une seule machine, ça suffit. `kubernetes/accueil.yaml` prépare la suite :
 mon appli accueil, en 2 copies, dans Minikube (un Kubernetes de test sur ma tour).
 ```bash
@@ -214,8 +213,3 @@ make infra-destroy    # supprime le réseau
 - Chaque conteneur a une **limite de RAM et de CPU** (`mem_limit`, `cpus`) : un service qui s'emballe
   est arrêté seul, il ne fait pas tomber toute la machine.
 - Jellyfin lit mes films en **lecture seule** (`:ro`) : moindre privilège.
-
-## 8. Pour l'examen
-Ce projet couvre **AT1** (Terraform/infra), **AT2** (Docker + CI/CD + déploiement), **AT3**
-(Prometheus/Grafana/alertes). Le détail point par point, avec mes réponses d'oral, est dans
-**`DOSSIER-EXAMEN.md`**.

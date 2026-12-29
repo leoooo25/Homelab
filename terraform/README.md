@@ -1,4 +1,4 @@
-# Terraform — l'infrastructure en code (AT1)
+# Terraform — l'infrastructure en code
 
 Deux dossiers, deux environnements :
 
@@ -30,7 +30,7 @@ terraform destroy   # tout est supprimé, la facturation s'arrête
 Payé **à l'heure** (~5 €/mois au maximum) : je crée la prod quand j'en ai besoin (démo, captures),
 puis je la supprime. Tout étant en code, la recréer prend 2 minutes.
 
-## Ce que je retiens pour l'oral
+## Ce qu'il faut retenir
 - **Infrastructure as Code** : mon infra est décrite dans des fichiers, versionnée dans Git,
   reproductible. `apply` crée tout, `destroy` enlève tout, à l'identique.
 - **Préprod et prod** : ma tour et le serveur font tourner le **même** `compose.yaml` ; seul le
